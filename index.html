@@ -101,12 +101,13 @@ section:focus-within{border-color:var(--link);box-shadow:0 0 0 4px #8b73ff22}
 <h2>1. Add your song</h2>
 <label>Audio file <input type="file" id="audioFile" accept="audio/*"></label>
 <label>Background picture or video (optional) <input type="file" id="bgFile" accept="image/*,video/*"></label>
+<label>Animated background (used when no picture or video is added) <select id="anim" class="wide"><option value="sunset">Still sunset</option><option value="city">Night city lights</option><option value="rain">Rainy window</option><option value="snow">Snowfall</option><option value="moon">Moonlit sea</option><option value="dusk">Mountain dusk</option><option value="retro">Retro sunset grid</option><option value="space">Nebula</option><option value="warp">Star flight</option><option value="fire">Fireflies</option><option value="embers">Rising embers</option><option value="north">Northern lights</option><option value="vinyl">Spinning record</option><option value="leak">Film light leaks</option><option value="silk">Silk ribbons</option><option value="ocean">Deep ocean</option><option value="skyline">City skyline</option></select></label>
 <label>Song title <input id="title" class="wide"></label>
 <label>Lyrics, one line per row <textarea id="lyrics" rows="8"></textarea></label>
 <label>Font <select id="font" class="wide"></select></label>
 <label>Lines on screen <select id="per"><option value="2">2 (like your video)</option><option value="1">1</option></select></label>
 <p>Put a single - on its own row where the screen should be empty, such as an instrumental.</p>
-<label>Line transition <select id="fx" class="wide"><option value="fade">Fade</option><option value="up">Slide up</option><option value="down">Drop in</option><option value="side">Slide sideways</option><option value="zoom">Zoom</option><option value="pop">Pop</option><option value="blur">Blur</option><option value="flip">Flip</option><option value="spin">Twist</option><option value="wipe">Wipe</option><option value="type">Typewriter</option></select></label>
+<label>Line transition <select id="fx" class="wide"><option value="fade">Fade</option><option value="up">Slide up</option><option value="down">Drop in</option><option value="side">Slide sideways</option><option value="zoom">Zoom</option><option value="pop">Pop</option><option value="blur">Blur</option><option value="flip">Flip</option><option value="spin">Twist</option><option value="wipe">Wipe</option><option value="type">Typewriter</option><option value="right">Slide from right edge</option><option value="bounce">Bounce</option><option value="elastic">Elastic</option><option value="swing">Swing</option><option value="stretch">Stretch</option><option value="squash">Squash</option><option value="unfold">Unfold sideways</option><option value="iris">Circle reveal</option><option value="curtain">Curtain</option><option value="rise">Masked rise</option><option value="glitch">Glitch</option><option value="words">Word by word</option><option value="cascade">Falling words</option><option value="split">Split lines</option><option value="flash">Glow flash</option><option value="track">Letters close in</option></select></label>
 <label>Text colour <input type="color" id="color" value="#ffffff"></label>
 </section>
 <section>
@@ -215,7 +216,7 @@ function words(text,p,q){
       if(row&&g.measureText(t).width>max){rows.push(row);row=w}else row=t}
     rows.push(row)}
   const fx=$('fx').value,a=ease(p),b=1-a,o=1-ease(q),cx=cv.width/2,cy=cv.height/2;
-  g.globalAlpha=Math.min(fx==='type'||fx==='wipe'?1:a,q);
+  g.globalAlpha=Math.min(['type','wipe','words','cascade','iris','curtain','rise'].includes(fx)?1:a,q);
   g.translate(cx,cy);
   if(fx==='up')g.translate(0,60*b-40*o);
   if(fx==='down')g.translate(0,-90*b+50*o);
@@ -226,10 +227,79 @@ function words(text,p,q){
   if(fx==='spin'){g.rotate(-.18*b+.12*o);g.scale(.8+.2*a,.8+.2*a)}
   if(fx==='blur'&&(b>.01||o>.01))g.filter=`blur(${16*Math.max(b,o)}px)`;
   if(fx==='wipe'){g.beginPath();g.rect(-cx,-cy,cv.width*a,cv.height);g.clip()}
+  const lh=size*1.2,H2=rows.length*lh/2+size*.3;
+  const clip=f=>{g.beginPath();f();g.clip()};
+  if(fx==='right')g.translate(cv.width*b,0);
+  if(fx==='bounce'){const x=p<.36?7.56*p*p:p<.73?7.56*(p-.545)**2+.75:p<.91?7.56*(p-.82)**2+.94:7.56*(p-.955)**2+.984;g.translate(0,-140*(1-x))}
+  if(fx==='elastic'){const k=p>=1?1:Math.max(.01,1-Math.cos(p*14)*Math.exp(-6*p));g.scale(k,k)}
+  if(fx==='swing')g.rotate(Math.sin(p*11)*.3*(1-p));
+  if(fx==='stretch')g.scale(1+1.4*b,Math.max(.01,a));
+  if(fx==='squash')g.scale(Math.max(.01,a),1+1.2*b);
+  if(fx==='unfold')g.scale(Math.max(.01,a),1);
+  if(fx==='iris')clip(()=>g.arc(0,0,Math.max(.1,a*cv.width*.7),0,7));
+  if(fx==='curtain')clip(()=>g.rect(-cx*a,-cy,cv.width*a,cv.height));
+  if(fx==='rise'){clip(()=>g.rect(-cx,-H2,cv.width,H2*2));g.translate(0,H2*2*b)}
+  if(fx==='flash'){g.shadowColor=$('color').value;g.shadowBlur=60*b}
+  if(fx==='track')g.letterSpacing=`${22*b}px`;
+  if(['words','cascade','split','glitch'].includes(fx)&&p<1){
+    let n=0;const total=rows.join(' ').split(' ').length;
+    rows.forEach((row,i)=>{const y=(i-(rows.length-1)/2)*lh;
+      if(fx==='split'){g.fillText(row,(i%2?1:-1)*300*b,y+(rows.length<2?30*b:0),max);return}
+      if(fx==='glitch'){[['#0ff',-1],['#f0f',1],[$('color').value,0]].forEach(([c,d],j)=>{g.fillStyle=c;g.fillText(row,d*18*b+Math.sin(p*60+j+i)*9*b,y,max)});return}
+      const list=row.split(' '),sp=g.measureText(' ').width,w=list.map(x=>g.measureText(x).width);
+      let x=-(w.reduce((u,v)=>u+v,0)+sp*(list.length-1))/2;g.textAlign='left';
+      list.forEach((word,j)=>{const e=ease(Math.max(0,Math.min(1,p*(total+2)/2-n++/2)));g.globalAlpha=Math.min(e,q);g.fillText(word,x,y-(fx==='cascade'?80*(1-e):-18*(1-e)));x+=w[j]+sp});g.textAlign='center'});
+    g.restore();return}
   let left=fx==='type'?Math.ceil(rows.join('').length*p):Infinity;
   rows.forEach((r,i)=>{const chars=Array.from(r),part=chars.slice(0,Math.max(0,left)).join('');left-=chars.length;
     g.fillText(part,0,(i-(rows.length-1)/2)*size*1.2,max)});
   g.restore()}
+
+const rnd=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)};
+let grain;
+function scene(T,W,H){
+  const k=$('anim').value;if(k==='sunset')return;
+  const M=Math.max(W,H),TAU=7;
+  const sky=(...c)=>{const q=g.createLinearGradient(0,0,0,H);c.forEach((x,i)=>q.addColorStop(i/(c.length-1),x));g.fillStyle=q;g.fillRect(0,0,W,H)};
+  const glow=(x,y,r,c)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,c.slice(0,7)+'00');g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)};
+  const dot=(x,y,r,c,a)=>{g.globalAlpha=a;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();g.globalAlpha=1};
+  const wrap=(v,m)=>((v%m)+m)%m;
+  const stars=(n,h)=>{for(let i=0;i<n;i++)dot(rnd(i)*W,rnd(i+9)*h,.4+rnd(i+5)*1.3,'#fff',.25+.5*Math.abs(Math.sin(T*(.3+rnd(i))+i)))};
+  const ridge=(y,amp,c,seed,drift=0)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);for(let x=0;x<=W+12;x+=12){const u=(x+drift)/170+seed;
+    g.lineTo(x,y+amp*(Math.sin(u)*.6+Math.sin(u*2.3)*.3+Math.sin(u*5.1)*.1))}g.lineTo(W,H);g.fill()};
+  const bokeh=(n,cols,size,speed)=>{for(let i=0;i<n;i++){const x=rnd(i+3)*W+Math.sin(T*.2+i)*20,y=wrap(rnd(i+1)*H-T*speed*(.3+rnd(i+2)),H+200)-100;glow(x,y,size*(.3+rnd(i)),cols[i%cols.length])}};
+  g.save();
+  if(k==='city'){sky('#05070f','#141a33','#2b1c33');bokeh(70,['#ffb45e70','#ff5c7a55','#5cb8ff55','#fff1c450'],48,5)}
+  if(k==='rain'){sky('#0b141c','#1b2c38','#0a1015');bokeh(22,['#ffc27a55','#6fd0e044'],90,2);
+    g.strokeStyle='#cfe6ff';g.lineWidth=1.2;for(let i=0;i<220;i++){const y=wrap(rnd(i)*H+T*(500+rnd(i+1)*500),H+60)-30,x=rnd(i+2)*W;g.globalAlpha=.08+rnd(i+3)*.22;g.beginPath();g.moveTo(x,y);g.lineTo(x-3,y+14+rnd(i)*22);g.stroke()}}
+  if(k==='snow'){sky('#0d1626','#263a56','#56708c');ridge(H*.86,30,'#c9d8e622',2);
+    for(let i=0;i<260;i++){const z=rnd(i);dot(wrap(rnd(i+2)*W+Math.sin(T*.6+i)*18,W),wrap(rnd(i+4)*H+T*(18+z*55),H),.6+z*2.6,'#fff',.2+z*.6)}}
+  if(k==='moon'){sky('#03050d','#0d1a36','#1c3050');stars(90,H*.55);glow(W*.72,H*.24,M*.2,'#cfe0ff55');dot(W*.72,H*.24,M*.04,'#eef3ff',1);
+    g.fillStyle='#071020';g.fillRect(0,H*.64,W,H);g.fillStyle='#cfe0ff';for(let i=0;i<70;i++){const d=i/70,w=(10+rnd(i)*60)*(d+.3);g.globalAlpha=.35*(1-d)+.05;g.fillRect(W*.72-w/2+Math.sin(T*(.8+rnd(i))+i)*30*d,H*.65+d*H*.34,w,1.6)}}
+  if(k==='dusk'){sky('#1b1c44','#6b3f6e','#e07a5f','#f4b886');glow(W*.5,H*.66,M*.25,'#ffd9a077');['#7a4a6d','#54335c','#332244','#171027'].forEach((c,i)=>ridge(H*(.64+i*.09),34+i*9,c,i*4,T*(2+i*3)))}
+  if(k==='retro'){sky('#12052b','#3d0f55','#b8336a');const y=H*.62;dot(W/2,y-M*.06,M*.11,'#ffb347',1);g.fillStyle='#0d0420';g.fillRect(0,y,W,H-y);
+    g.strokeStyle='#ff5cc8';g.globalAlpha=.6;for(let i=-12;i<=12;i++){g.beginPath();g.moveTo(W/2+i*18,y);g.lineTo(W/2+i*W*.14,H);g.stroke()}
+    for(let i=0;i<12;i++){const d=((i+T*.6)%12)/12,v=y+(H-y)*d*d;g.beginPath();g.moveTo(0,v);g.lineTo(W,v);g.stroke()}}
+  if(k==='space'){sky('#050411','#090720');[['#7b3fe455',.3,.4],['#e0468a44',.7,.55],['#2aa9e044',.55,.25],['#f2a65a22',.4,.75]].forEach(([c,x,y],i)=>glow(W*x+Math.sin(T*.08+i)*60,H*y+Math.cos(T*.1+i)*40,M*.42,c));stars(240,H)}
+  if(k==='warp'){sky('#02030a','#02030a');g.strokeStyle='#cfe4ff';for(let i=0;i<220;i++){const d=(rnd(i)+T*.12)%1,a=rnd(i+7)*6.283,r=d*d*M*.75,l=r*.07;g.globalAlpha=d;g.lineWidth=d*2;
+    g.beginPath();g.moveTo(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);g.lineTo(W/2+Math.cos(a)*(r+l),H/2+Math.sin(a)*(r+l));g.stroke()}}
+  if(k==='fire'){sky('#04100f','#0b231d','#06120c');ridge(H*.78,40,'#04130e',1);ridge(H*.9,26,'#020a07',6);
+    for(let i=0;i<55;i++){const x=rnd(i)*W+Math.sin(T*(.2+rnd(i+1)*.4)+i)*50,y=H*.3+rnd(i+2)*H*.65+Math.cos(T*.35+i)*35,a=Math.max(0,Math.sin(T*(.8+rnd(i+3))+i*2));g.globalAlpha=a;glow(x,y,12,'#e9ff8acc');g.globalAlpha=1}}
+  if(k==='embers'){sky('#08030a','#1d0809','#4a1408');glow(W/2,H*1.1,M*.5,'#ff6a2a55');for(let i=0;i<150;i++){const p=(rnd(i)+T*(.04+rnd(i+1)*.09))%1;dot(rnd(i+2)*W+Math.sin(T+i)*25*p,H*(1.05-p),.6+rnd(i+3)*2.2,i%3?'#ff8a3d':'#ffd27a',1-p)}}
+  if(k==='north'){sky('#020611','#07182b','#0b2430');stars(130,H*.7);g.globalCompositeOperation='lighter';['#33ffa0','#35d6ff','#9b6bff'].forEach((c,j)=>{for(let x=0;x<W;x+=6){const y=H*(.24+j*.07)+Math.sin(x/190+T*.25+j*2)*60+Math.sin(x/67-T*.4)*18,q=g.createLinearGradient(0,y-150,0,y+40);q.addColorStop(0,c+'00');q.addColorStop(.8,c+'33');q.addColorStop(1,c+'00');g.globalAlpha=.55+.45*Math.sin(x/41+T*.7+j);g.fillStyle=q;g.fillRect(x,y-150,6,190)}});g.globalAlpha=1;g.globalCompositeOperation='source-over';ridge(H*.88,36,'#02070a',3)}
+  if(k==='vinyl'){sky('#241512','#100a0c');glow(W*.2,H*.2,M*.5,'#c9774433');const R=Math.min(W,H)*.43;g.translate(W/2,H/2);dot(0,0,R,'#08070a',1);g.strokeStyle='#ffffff12';for(let r=R*.38;r<R*.97;r+=7){g.beginPath();g.arc(0,0,r,0,TAU);g.stroke()}
+    g.rotate(T*1.6);dot(0,0,R*.32,'#8c3b2f',1);g.strokeStyle='#f1d9b5';g.lineWidth=3;g.beginPath();g.arc(0,0,R*.25,0,2);g.stroke();g.strokeStyle='#ffffff22';g.lineWidth=R*.5;g.beginPath();g.arc(0,0,R*.66,0,.35);g.stroke()}
+  if(k==='leak'){sky('#1a1210','#0e0b0c');[['#ff8a3d77',0],['#ff3d6e55',2],['#ffd27a44',4]].forEach(([c,p])=>glow(W*(.5+.6*Math.sin(T*.17+p)),H*(.5+.5*Math.cos(T*.13+p*1.6)),M*.5,c))}
+  if(k==='silk'){sky('#0b0a1c','#151233');g.globalCompositeOperation='lighter';for(let j=0;j<28;j++){g.strokeStyle=`hsl(${235+j*4} 80% 62% / .22)`;g.beginPath();for(let x=0;x<=W;x+=16)g.lineTo(x,H*.5+Math.sin(x/240+T*.3+j*.09)*H*.2+Math.sin(x/110-T*.2+j*.16)*H*.07+(j-14)*4);g.stroke()}}
+  if(k==='ocean'){sky('#0b5d75','#063049','#020a16');g.globalCompositeOperation='lighter';for(let i=0;i<7;i++){const x=W*rnd(i)+Math.sin(T*.2+i)*70;g.fillStyle='#7fe7ff0d';g.beginPath();g.moveTo(x,0);g.lineTo(x+50,0);g.lineTo(x+220,H);g.lineTo(x+70,H);g.fill()}
+    for(let i=0;i<70;i++)dot(rnd(i+2)*W+Math.sin(T+i)*9,H-wrap(rnd(i+4)*H+T*(14+rnd(i)*30),H),1+rnd(i+5)*3,'#bdf3ff',.3)}
+  if(k==='skyline'){sky('#0a0c24','#2a2154','#8a4a6e');stars(60,H*.4);[['#1c1840',.2,58],['#0c0a1f',.12,84]].forEach(([c,h,w],j)=>{for(let i=0;i<W/w+1;i++){const x=i*w,t=H*(1-h-rnd(i+j*50)*.22);g.fillStyle=c;g.fillRect(x,t,w-4,H-t);
+    g.fillStyle='#ffd58a';for(let y=t+10;y<H-8;y+=18)for(let q=x+8;q<x+w-14;q+=14)if(rnd(q*3.1+y+j)>.78){g.globalAlpha=.35+j*.4;g.fillRect(q,y,5,8)}g.globalAlpha=1}})}
+  g.restore();
+  if(!grain){const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');for(let i=0;i<5000;i++){x.fillStyle=rnd(i)>.5?'#fff':'#000';x.fillRect(rnd(i+1)*160|0,rnd(i+2)*160|0,1,1)}grain=g.createPattern(c,'repeat')}
+  g.save();g.globalAlpha=.06;g.fillStyle=grain;g.fillRect(0,0,W,H);g.globalAlpha=1;
+  const v=g.createRadialGradient(W/2,H/2,M*.2,W/2,H/2,M*.72);v.addColorStop(0,'#0000');v.addColorStop(1,'#000a');g.fillStyle=v;g.fillRect(0,0,W,H);
+  g.fillStyle='#0003';g.fillRect(0,0,W,H);g.restore()}
 
 function paint(t){
   const W=cv.width,H=cv.height;
@@ -239,7 +309,7 @@ function paint(t){
     g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,0,W,H)}
   else{const gr=g.createLinearGradient(0,0,0,H);
     [[0,'#02040f'],[.55,'#101a3d'],[.74,'#3a3a5e'],[.8,'#d9714a'],[.85,'#1a1020'],[1,'#02030a']].forEach(x=>gr.addColorStop(...x));
-    g.fillStyle=gr;g.fillRect(0,0,W,H)}
+    g.fillStyle=gr;g.fillRect(0,0,W,H);scene(busy||!audio.paused?t:performance.now()/1000,W,H)}
   const off=+$('shift').value||0;let i=-1;while(i+1<times.length&&times[i+1]+off<=t)i++;
   const next=i+1<times.length?times[i+1]+off:Infinity;
   const out=Math.max(0,Math.min(1,(next-t)/.3));
@@ -343,7 +413,7 @@ function loadLrc(src){
 $('lrc').onchange=async e=>{const f=e.target.files[0];if(f)loadLrc(await f.text());e.target.value=''};
 $('lyrics').addEventListener('change',()=>{if(/[\[<]\d+:\d+/.test($('lyrics').value))loadLrc($('lyrics').value)});
 
-const sig=()=>JSON.stringify([...['title','lyrics','color','per','shift','font','fx','cA','cB'].map(i=>$(i).value),$('short').checked,times,
+const sig=()=>JSON.stringify([...['title','lyrics','color','per','shift','font','fx','anim','cA','cB'].map(i=>$(i).value),$('short').checked,times,
   ...['audioFile','bgFile'].map(i=>{const f=$(i).files[0];return f?[f.name,f.size]:0})]);
 let made='';
 const note=t=>$('renderMsg').textContent=t;
@@ -550,7 +620,7 @@ $('mUse').onclick=()=>{const t=lrcText();if(!t)return;
   if(mFile)give('audioFile',mFile);tab(false);loadLrc(t);save()};
 
 // autosave
-const FIELDS=['title','lyrics','color','per','shift','font','fx','privacy','mLyrics','cA','cB'],FILES=['audioFile','bgFile','siteImg','mAudio'];
+const FIELDS=['title','lyrics','color','per','shift','font','fx','anim','privacy','mLyrics','cA','cB'],FILES=['audioFile','bgFile','siteImg','mAudio'];
 let db,ready=false,timer;
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=m=>db.transaction('k',m).objectStore('k');
